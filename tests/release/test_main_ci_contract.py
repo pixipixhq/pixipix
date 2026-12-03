@@ -73,7 +73,7 @@ def test_main_ci_is_one_linux_job_with_separate_latest_tip_concurrency() -> None
 
     assert re.findall(r"(?m)^(?:  )?([\w-]+):$", jobs) == ["verify"]
     assert len(re.findall(r"(?m)^\s*runs-on:", jobs)) == 1
-    assert "runs-on: ubuntu-latest" in jobs
+    assert re.findall(r"(?m)^    runs-on: (.+)$", jobs) == ["ubuntu-24.04"]
     assert "strategy:" not in jobs
     assert "matrix" not in jobs
     assert "timeout-minutes: 30" in jobs
