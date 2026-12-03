@@ -464,6 +464,14 @@ Remainder policies are `pad-transparent` (minimal top/right transparent-black pa
 `error`, and `crop-with-warning` (top/right incomplete strips only). Cropping that would
 reduce a non-empty frame to zero dimensions is rejected.
 
+To compare sampling recipes for thin accents, keep the final logical dimensions
+fixed. A resize can mix a narrow stroke into its surroundings before pixelization.
+Center sampling can retain the original color when the stroke crosses the sample,
+but moving the artwork by one source pixel can make it miss. Majority sampling can
+choose the surrounding color when it dominates the cell. Inspect the intermediate
+scaled frame and preview the pixelized output at gameplay size before adjusting
+alignment, which cannot recover discarded detail.
+
 ### Fixed-canvas alignment
 
 ```toml
