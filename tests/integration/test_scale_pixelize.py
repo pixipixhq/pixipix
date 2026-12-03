@@ -131,6 +131,57 @@ def test_reference_width_scale_and_pixelize_pipeline(tmp_path: Path) -> None:
         assert "timestamp" not in rendered.lower()
 
 
+@pytest.mark.parametrize(
+    ("factor", "cell_size", "representative", "stroke_column", "expected_left"),
+    [
+        (0.25, 1, "center", 1, (56, 71, 42, 255)),
+        (1.0, 4, "center", 1, (152, 224, 48, 255)),
+        (1.0, 4, "center", 0, (24, 20, 40, 255)),
+        (1.0, 4, "alpha-weighted-majority", 1, (24, 20, 40, 255)),
+    ],
+    ids=["box-mixes", "center-hits", "center-misses", "majority-chooses-background"],
+)
+def test_thin_stroke_through_scale_and_pixelize(
+    tmp_path: Path,
+    factor: float,
+    cell_size: int,
+    representative: str,
+    stroke_column: int,
+    expected_left: tuple[int, int, int, int],
+) -> None:
+    # Synthetic opaque tile: a narrow accent against a larger background color.
+    background = (24, 20, 40, 255)
+    pixels = np.full((8, 8, 4), background, dtype=np.uint8)
+    pixels[:, stroke_column] = (152, 224, 48, 255)
+    image = tmp_path / "source.png"
+    config = tmp_path / "project.toml"
+    write_rgba(image, pixels)
+    write_config(
+        config,
+        pipeline_config(
+            names=("stroke",),
+            scale=f'mode = "explicit-factor"\nfactor = {factor}',
+            pixelize=(
+                f'source_cell_size = {cell_size}\nrepresentative = "{representative}"\n'
+                'alpha_policy = "binary"\nalpha_threshold = 128\nremainder_policy = "error"'
+            ),
+        ),
+    )
+
+    loaded = load_config(config)
+    extracted = tmp_path / "extracted"
+    scaled = tmp_path / "scaled"
+    pixelized = tmp_path / "pixelized"
+    publish_extraction(image, loaded, extracted)
+    publish_scale(extracted, loaded, scaled)
+    publish_pixelize(scaled, loaded, pixelized)
+
+    with Image.open(pixelized / "frames" / "stroke.png") as result:
+        assert result.mode == "RGBA"
+        assert result.size == (2, 2)
+        assert np.asarray(result).tolist() == [[list(expected_left), list(background)]] * 2
+
+
 def test_reference_height_is_exact_and_shared_factor_preserves_geometry(tmp_path: Path) -> None:
     config_text = pipeline_config(
         scale='mode = "reference-frame-height"\nreference_frame = "signal"\ntarget_size = 2'
